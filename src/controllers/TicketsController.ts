@@ -43,4 +43,54 @@ export class TicketsController {
             return sendError(res, "Hubo un error en el servidor", 500)
         }
     }
+
+    static updateTicket = async (req: Request, res: Response) => {
+        const id = Number(req.params.id)
+
+        try {
+
+            const ticketUpdated = await TicketsService.updateTicket(id, req.body);
+            return sendSuccess(res, "Ticket actualizado correctamente", 200, ticketUpdated);
+
+        } catch (error) {
+            // console.log(error)
+
+            if (error instanceof AppError) {
+                return sendError(res, error.message, error.statusCode);
+            }
+            return sendError(res, "Hubo un error en el servidor", 500)
+        }
+    }
+
+    static deleteTicket = async (req: Request, res: Response) => {
+        const id = Number(req.params.id)
+
+        try {
+
+            await TicketsService.deleteTicket(id);
+            return sendSuccess(res, "Ticket eliminado correctamente", 200);
+
+        } catch (error) {
+            // console.log(error)
+
+            if (error instanceof AppError) {
+                return sendError(res, error.message, error.statusCode);
+            }
+            return sendError(res, "Hubo un error en el servidor", 500)
+        }
+    }
+
+    static getTicketById = async (req: Request, res: Response) => {
+        const id = Number(req.params.id)
+        try {
+            const ticket = await TicketsService.getTicketById(id);
+            return sendSuccess(res, "Ticket obtenido con éxito", 200, ticket);
+        } catch (error) {
+            // console.log(error)
+            if (error instanceof AppError) {
+                return sendError(res, error.message, error.statusCode);
+            }
+            return sendError(res, "Hubo un error en el servidor", 500)
+        }
+    }
 }

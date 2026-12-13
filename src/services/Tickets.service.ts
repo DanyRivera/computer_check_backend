@@ -6,6 +6,12 @@ import { AppError } from "../utils/AppError.ts"
 import { priceTierModel } from "../models/priceTier.model.ts"
 import { getBillableMinutes, calculateInternetCost } from "../utils/calculateCost.ts"
 
+type UpdateTicketType = {
+    started_at?: Date;
+    ended_at?: Date;
+    extra_cost?: number;
+}
+
 export class TicketsService {
 
     static openTicket = async (computer_id: number) => {
@@ -116,4 +122,127 @@ export class TicketsService {
         };
     }
 
+    static updateTicket = async (ticketId: number, data: UpdateTicketType) => {
+
+        const [ticket] = await db
+            .select({
+                id: ticketModel.id,
+                started_at: ticketModel.started_at,
+                ended_at: ticketModel.ended_at,
+                extra_cost: ticketModel.extra_cost,
+                internet_cost: ticketModel.internet_cost
+            })
+            .from(ticketModel)
+            .where(eq(ticketModel.id, ticketId))
+            .limit(1)
+
+        //Validar que el ticket exista
+        if (!ticket) {
+            throw new AppError('El ticket no existe', 404);
+        }
+
+        if (ticket.ended_at === null && data.ended_at !== undefined) {
+            throw new AppError("Usa el cierre de sesión para cerrar un ticket abierto", 409);
+        }
+
+        const hoursChanged = data.started_at !== undefined || data.ended_at !== undefined;
+        const newStartedAt = data.started_at ?? ticket.started_at;
+        const newEndedAt = data.ended_at ?? ticket.ended_at;
+
+        const now = new Date();
+
+        if (newStartedAt > now) {
+            throw new AppError("La hora de entrada no puede ser futura", 400);
+        }
+
+        if (newEndedAt && newEndedAt > now) {
+            throw new AppError("La hora de salida no puede ser futura", 400);
+        }
+
+        if (newEndedAt && newEndedAt < newStartedAt) {
+            throw new AppError("La hora de salida no puede ser anterior a la de entrada", 400);
+        }
+
+        let newInternetCost;
+        if (hoursChanged && newEndedAt !== null) {
+
+            //Consultar tabla de precios
+            const rawPrices = await db
+                .select({ up_to_minutes: priceTierModel.up_to_minutes, price: priceTierModel.price })
+                .from(priceTierModel)
+                .orderBy(asc(priceTierModel.up_to_minutes));
+
+            //Convertir prices en NUMBER
+            const prices = rawPrices.map((p) => ({
+                up_to_minutes: p.up_to_minutes,
+                price: Number(p.price),
+            }));
+
+            const minutes = getBillableMinutes(newStartedAt, newEndedAt);
+            newInternetCost = calculateInternetCost(minutes, prices);
+        }
+
+        const [ticketUpdated] = await db
+            .update(ticketModel)
+            .set({
+                ...(data.started_at !== undefined && { started_at: data.started_at }),
+                ...(data.ended_at !== undefined && { ended_at: data.ended_at }),
+                ...(data.extra_cost !== undefined && { extra_cost: data.extra_cost.toFixed(2) }),
+                ...(newInternetCost !== undefined && { internet_cost: newInternetCost.toFixed(2) }),
+                ...(hoursChanged && { edited: true }),
+                updated_at: new Date(),
+            })
+            .where(eq(ticketModel.id, ticketId))
+            .returning();
+
+        return ticketUpdated;
+    }
+
+    static deleteTicket = async (ticketId: number) => {
+
+        const [ticket] = await db
+            .select({
+                id: ticketModel.id,
+                computer_id: ticketModel.computer_id,
+                ended_at: ticketModel.ended_at
+            })
+            .from(ticketModel)
+            .where(eq(ticketModel.id, ticketId))
+            .limit(1)
+
+        if (!ticket) {
+            throw new AppError("El ticket no existe", 404)
+        }
+
+        await db.transaction(async (tx) => {
+            await tx.delete(ticketModel).where(eq(ticketModel.id, ticketId));
+
+            if (ticket.ended_at === null) {
+                await tx.update(computerModel).set({ status: "free", updated_at: new Date() }).where(eq(computerModel.id, ticket.computer_id))
+            }
+        })
+
+    }
+
+    static getTicketById = async (ticketId: number) => {
+        const [ticket] = await db
+            .select({
+                id: ticketModel.id,
+                internet_cost: ticketModel.internet_cost,
+                extra_cost: ticketModel.extra_cost,
+                started_at: ticketModel.started_at,
+                ended_at: ticketModel.ended_at,
+                edited: ticketModel.edited,
+                computer_id: ticketModel.computer_id
+            })
+            .from(ticketModel)
+            .where(eq(ticketModel.id, ticketId))
+            .limit(1)
+
+        if (!ticket) {
+            throw new AppError("El ticket no existe", 404)
+        }
+
+        return ticket;
+    }
 }

@@ -9,7 +9,28 @@ export const openTicketSchema = z.object({
 
 export const closeTicketSchema = z.object({
     extra_cost: z
-        .number({error: "El costo debe ser un número"})
+        .number({ error: "El costo debe ser un número" })
         .min(0, "El costo extra no puede ser negativo")
         .default(0)
 })
+
+export const updateTicketSchema = z.object({
+    started_at: z.
+        iso.datetime({ offset: true, error: "La hora de entrada no es válida" })
+        .transform((v) => new Date(v))
+        .optional(),
+    ended_at: z.
+        iso.datetime({ offset: true, error: "La hora de salida no es válida" })
+        .transform((v) => new Date(v))
+        .optional(),
+    extra_cost: z
+        .number({ error: "El costo debe ser un número" })
+        .min(0, "El costo extra no puede ser negativo")
+        .optional()
+}).refine(
+    (data) =>
+        data.started_at !== undefined ||
+        data.ended_at !== undefined ||
+        data.extra_cost !== undefined,
+    { message: "Debes enviar al menos un campo para actualizar" }
+)
