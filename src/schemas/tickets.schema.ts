@@ -34,3 +34,10 @@ export const updateTicketSchema = z.object({
         data.extra_cost !== undefined,
     { message: "Debes enviar al menos un campo para actualizar" }
 )
+
+export const getTicketsQuerySchema = z.object({
+    status: z.enum(["open", "closed"]).optional(),
+    computer_id: z.coerce.number().int().positive().optional(),
+    from: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).optional(),
+    to: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).optional(),
+});

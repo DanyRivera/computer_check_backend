@@ -13,5 +13,6 @@ router.post('/:id/close', authenticate, validateId, validateSchema(closeTicketSc
 router.patch('/:id', authenticate, validateId, validateSchema(updateTicketSchema), TicketsController.updateTicket)
 router.delete('/:id', authenticate, validateAdmin, validateId, TicketsController.deleteTicket)
 router.get('/:id', authenticate, validateId, TicketsController.getTicketById)
+router.get('/', authenticate, TicketsController.getTickets)
 
 export default router;

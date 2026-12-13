@@ -1,5 +1,7 @@
-import { asc, eq } from "drizzle-orm"
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte } from "drizzle-orm"
 import db from "../config/db.ts"
+import { SQL } from "drizzle-orm"
+
 import { computerModel } from "../models/computer.model.ts"
 import { ticketModel } from "../models/tickets.model.ts"
 import { AppError } from "../utils/AppError.ts"
@@ -10,6 +12,13 @@ type UpdateTicketType = {
     started_at?: Date;
     ended_at?: Date;
     extra_cost?: number;
+}
+
+type TicketsFiltersType = {
+    status?: "open" | "closed";
+    computer_id?: number;
+    to?: Date;
+    from?: Date;
 }
 
 export class TicketsService {
@@ -244,5 +253,51 @@ export class TicketsService {
         }
 
         return ticket;
+    }
+
+    static getTickets = async (filters: TicketsFiltersType) => {
+
+        // En la validación del rango:
+        if (filters.from && filters.to && filters.to < filters.from) {
+            throw new AppError("La fecha final no puede ser anterior a la inicial", 400);
+        }
+
+        const conditions: SQL[] = [];
+
+        if (filters.status === "open") {
+            conditions.push(isNull(ticketModel.ended_at));
+        } else if (filters.status === "closed") {
+            conditions.push(isNotNull(ticketModel.ended_at));
+        }
+
+        if (filters.computer_id !== undefined) {
+            conditions.push(eq(ticketModel.computer_id, filters.computer_id));
+        }
+
+        if (filters.from !== undefined) {
+            conditions.push(gte(ticketModel.started_at, filters.from));
+        }
+
+        if (filters.to !== undefined) {
+            conditions.push(lte(ticketModel.started_at, filters.to));
+        }
+
+        const tickets = await db
+            .select({
+                id: ticketModel.id,
+                internet_cost: ticketModel.internet_cost,
+                extra_cost: ticketModel.extra_cost,
+                started_at: ticketModel.started_at,
+                ended_at: ticketModel.ended_at,
+                edited: ticketModel.edited,
+                computer_id: ticketModel.computer_id,
+                computer_number: computerModel.number,
+            })
+            .from(ticketModel)
+            .innerJoin(computerModel, eq(ticketModel.computer_id, computerModel.id))
+            .where(conditions.length > 0 ? and(...conditions) : undefined)
+            .orderBy(desc(ticketModel.started_at));
+
+        return tickets;
     }
 }

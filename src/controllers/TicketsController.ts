@@ -3,6 +3,7 @@ import { Request, Response } from "express"
 import { sendError, sendSuccess } from "../utils/apiResponse.ts"
 import { TicketsService } from "../services/Tickets.service.ts";
 import { AppError } from "../utils/AppError.ts";
+import { getTicketsQuerySchema } from "../schemas/tickets.schema.ts";
 
 export class TicketsController {
 
@@ -85,6 +86,27 @@ export class TicketsController {
         try {
             const ticket = await TicketsService.getTicketById(id);
             return sendSuccess(res, "Ticket obtenido con éxito", 200, ticket);
+        } catch (error) {
+            // console.log(error)
+            if (error instanceof AppError) {
+                return sendError(res, error.message, error.statusCode);
+            }
+            return sendError(res, "Hubo un error en el servidor", 500)
+        }
+    }
+
+    static getTickets = async (req: Request, res: Response) => {
+
+        const result = getTicketsQuerySchema.safeParse(req.query);
+
+        if (!result.success) {
+            const firstIssue = result.error.issues[0];
+            return sendError(res, firstIssue?.message ?? "Filtros inválidos", 400)
+        }
+
+        try {
+            const tickets = await TicketsService.getTickets(result.data);
+            return sendSuccess(res, "Tickets obtenidos con éxito", 200, tickets);
         } catch (error) {
             // console.log(error)
             if (error instanceof AppError) {
