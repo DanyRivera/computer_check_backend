@@ -1,9 +1,10 @@
 import { Request, Response } from "express";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, isNull } from "drizzle-orm";
 
 import { sendError, sendSuccess } from "../utils/apiResponse.ts";
 import db from "../config/db.ts";
 import { computerModel } from "../models/computer.model.ts";
+import { ticketModel } from "../models/tickets.model.ts";
 
 export class ComputersController {
     static createComputer = async (req: Request, res: Response) => {
@@ -107,7 +108,7 @@ export class ComputersController {
                 return sendError(res, "No se ha encontrado la computadora", 404);
             }
 
-            if(computer.status === "in_use") {
+            if (computer.status === "in_use") {
                 return sendError(res, "No se puede eliminar una computadora en uso", 409);
             }
 
@@ -132,10 +133,28 @@ export class ComputersController {
     static getComputers = async (req: Request, res: Response) => {
         try {
 
-            const computers = await db.select().from(computerModel).orderBy(asc(computerModel.number));;
-            
+            const computers = await db
+                .select({
+                    id: computerModel.id,
+                    number: computerModel.number,
+                    status: computerModel.status,
+                    created_at: computerModel.created_at,
+                    updated_at: computerModel.updated_at,
+                    active_ticket_id: ticketModel.id,
+                    active_ticket_extra_cost: ticketModel.extra_cost
+                })
+                .from(computerModel)
+                .leftJoin(
+                    ticketModel,
+                    and(
+                        eq(ticketModel.computer_id, computerModel.id),
+                        isNull(ticketModel.ended_at)
+                    )
+                )
+                .orderBy(asc(computerModel.number));
+
             sendSuccess(res, "Computadoras obtenidas con éxito", 200, computers);
-            
+
         } catch (error) {
             // console.log(error)
             return sendError(res, "Hubo un error en el servidor", 500)

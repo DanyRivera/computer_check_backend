@@ -69,6 +69,7 @@ export class TicketsService {
             .select({
                 id: ticketModel.id,
                 started_at: ticketModel.started_at,
+                extra_cost: ticketModel.extra_cost,
                 ended_at: ticketModel.ended_at,
                 computer_id: ticketModel.computer_id
             })
@@ -103,13 +104,15 @@ export class TicketsService {
 
         const internetCost = calculateInternetCost(minutes, prices);
 
+        const finalExtraCost = Number(ticket.extra_cost) + extraCost;
+
         //Actualizar el ticket y liberar computadora con TRANSACTION
         const ticketClosed = await db.transaction(async (tx) => {
             const [ticketUpdated] = await tx
                 .update(ticketModel)
                 .set({
                     internet_cost: internetCost.toFixed(2),
-                    extra_cost: extraCost.toFixed(2),
+                    extra_cost: finalExtraCost.toFixed(2),
                     ended_at,
                     updated_at: new Date()
                 })
@@ -127,7 +130,7 @@ export class TicketsService {
         return {
             ...ticketClosed,
             minutes,
-            total_cost: Number((internetCost + extraCost).toFixed(2)),
+            total_cost: Number((internetCost + finalExtraCost).toFixed(2)),
         };
     }
 

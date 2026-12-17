@@ -17,7 +17,7 @@ router.post('/',
 
 router.patch('/:id',
     authenticate,
-    validateAdmin,
+    // validateAdmin,
     validateId,
     validateSchema(updateComputerSchema),
     ComputersController.updateComputer
