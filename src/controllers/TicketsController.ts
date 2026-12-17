@@ -104,6 +104,17 @@ export class TicketsController {
             return sendError(res, firstIssue?.message ?? "Filtros inválidos", 400)
         }
 
+        const filters = { ...result.data };
+  
+        if (!req.user?.is_admin) {
+            const today = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Mexico_City",
+            }).format(new Date()); // "YYYY-MM-DD"
+
+            filters.from = new Date(`${today}T00:00:00-06:00`);
+            filters.to = new Date(`${today}T23:59:59.999-06:00`);
+        }
+
         try {
             const tickets = await TicketsService.getTickets(result.data);
             return sendSuccess(res, "Tickets obtenidos con éxito", 200, tickets);
