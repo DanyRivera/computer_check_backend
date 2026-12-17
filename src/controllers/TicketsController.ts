@@ -116,7 +116,7 @@ export class TicketsController {
         }
 
         try {
-            const tickets = await TicketsService.getTickets(result.data);
+            const tickets = await TicketsService.getTickets(filters);
             return sendSuccess(res, "Tickets obtenidos con éxito", 200, tickets);
         } catch (error) {
             // console.log(error)
